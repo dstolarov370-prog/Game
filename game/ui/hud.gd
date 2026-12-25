@@ -169,7 +169,7 @@ func interaction():
 	var a = center + Vector2(0, 69)
 	if r.close_exit != "":
 		var def = r.EXITS[r.close_exit]
-		var left = def.open - r.elapsed
+		var left = r.until_exit(r.close_exit)
 		var name0 = def.name
 		var b = Rect2(center.x - 264, viewport_box.position.y + 133, 528, 87)
 		draw_rect(b, Color("0c1212ce"))
@@ -245,21 +245,22 @@ func extract_list():
 	var x = viewport_box.end.x - 64
 	var y = viewport_box.position.y + 38
 	var left = r.LIMIT - r.elapsed
-	var opened = show_until > r.elapsed or (r.intro > 0.0 and opts.hints)
+	var opened = show_until > r.elapsed or (r.intro > 0.0 and opts.hints) or (r.called and r.until_exit("boat") > -6.)
 	if left < 185.0 or opened or opts.hints:
 		t(x - 124, y, clock(left), 25, BAD if left < 185.0 else shade(HI, 0.89), MONO, 124, END, true)
 	if not opened: return
 	y += 51.0
 	for id in r.exits():
 		var exit = r.EXITS[id]
-		var remain = exit.open - r.elapsed
+		var remain = r.until_exit(id)
 		var txt = exit.name + "    " + ("%d м" % roundi(r.exit_distance(id)))
 		var c = COOL if remain <= 0 else PAPER
 		fade(Rect2(x - 386, y, 397, 53), shade(INK, 0.0), shade(INK, 0.64))
 		t(x - 345, y + 10, txt, 21, c, SEMI, 345, END, true)
 		y += 49
 		if remain > 0.0:
-			t(x - 302, y, "До открытия  " + clock(remain), 17, PAPER, SEMI, 302, END, true)
+			var status = ("Катер в пути  " if remain < r.HARBOR.CROSSING else "До прибытия  ") if id == "boat" else "До открытия  "
+			t(x - 302, y, status + clock(remain), 17, PAPER, SEMI, 302, END, true)
 			y += 25
 
 func intro_help():
@@ -274,7 +275,9 @@ func intro_help():
 	t(x, y + 19, area, 32, shade(HI, a), SEMI)
 	var txt = prefs.label("map") + "   Карта      " + prefs.label("objectives") + "   Поручения      " + prefs.label("time") + "   Выходы"
 	t(x, y + 77, txt, 19, shade(HI, a), UI)
-	if not q.is_empty():
+	if r.start_index == r.LAKE_START:
+		t(x, y + 117, "◇  Вызовите катер по рации на острове", 20, shade(YELLOW, a), SEMI, -1, LEFT, a > 0.5)
+	elif not q.is_empty():
 		t(x, y + 117, "◇  " + q.title + "  ·  " + q.area, 20, shade(YELLOW, a), SEMI, -1, LEFT, a > 0.5)
 
 func _draw():

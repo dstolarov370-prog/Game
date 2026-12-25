@@ -15,6 +15,7 @@ var space_pool = []
 var layers = {}
 var targets = {"wind": 0.0, "night": 0.0, "rain": 0.0, "shore": 0.0}
 var delayed = []
+var motor
 var weather = ""
 var outside = 1.0
 var indoors = false
@@ -115,6 +116,7 @@ func screen(page, raid):
 	for voice in space_pool + local_pool:
 		if voice.bus != BUSES.ui: voice.stream_paused = paused
 	layers.wind.bus = BUSES.wind if raid else BUSES.music
+	if is_instance_valid(motor): motor.stream_paused = paused
 
 func ambience(kind):
 	weather = kind
@@ -128,6 +130,8 @@ func ambience(kind):
 	thunder_time = rng.randf_range(9.0, 22.0)
 	delayed.clear()
 	if kind == "":
+		if is_instance_valid(motor): motor.stop()
+		motor = null
 		for voice in space_pool + local_pool:
 			if voice.bus != BUSES.ui: voice.stop()
 

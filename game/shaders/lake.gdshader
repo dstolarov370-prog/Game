@@ -14,6 +14,7 @@ uniform float rain = 0.;
 uniform int quality = 3;
 // World XZ, age in simulation seconds, amplitude. Events shared by all waves.
 uniform vec4 rings[8];
+uniform vec4 vessel = vec4(0.);
 varying vec3 world_pos;
 varying vec2 swell;
 
@@ -106,6 +107,17 @@ void fragment(){
 			float s = r-age*.36;
 			slope += rain*q/max(.01,r)*sin(93.*s)*exp(-s*s*311.)*(1.-age)*.18;
 		}
+	}
+	// Two diverging bow waves and turbulent prop wash along the channel.
+	if(vessel.w>.5){
+		vec2 rel = p-vessel.xy;
+		float trail = 2.6-rel.y;
+		float edge = abs(rel.x)-.25-trail*.317;
+		float wake = smoothstep(.0,1.8,trail)*(1.-smoothstep(4.,21.,trail))*vessel.z;
+		float energy = exp(-abs(edge)*1.67)*wake;
+		slope += vec2(sign(rel.x),.317)*energy*sin(edge*10.+TIME*1.65)*.29;
+		froth += energy*(.38+.56*smoothstep(.22,.6,b.x+c.y));
+		froth += wake*exp(-rel.x*rel.x*.44)*smoothstep(5.35,6.24,trail)*smoothstep(-.4,.83,a.y+b.y+c.x);
 	}
 	vec3 n = normalize(vec3(slope.x,1.,slope.y));
 	vec3 refl = reflect(-eye,n);

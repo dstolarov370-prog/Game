@@ -12,7 +12,7 @@ func run():
 		for i in count:
 			assert(d.clip(key + str(i)).get_length() > 0.03)
 		assert(d.sample(key) != d.sample(key))
-	for key in "tap hover deny cash success defeat pulse drink equip med breath hurt dry radio door locked search zip magout magin safety shell bolt thunder down crack".split(" "):
+	for key in "tap hover deny cash success defeat pulse drink equip med breath hurt dry radio door locked search zip magout magin safety shell bolt thunder down crack horn motor".split(" "):
 		assert(d.clip(key).get_length() > 0.03)
 	print("Loaded ",d.clips.size()," audio streams")
 	var mic = AudioEffectCapture.new()

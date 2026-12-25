@@ -245,6 +245,10 @@ func finish(success: bool, report: Dictionary) -> Dictionary:
 		stats.best = maxi(stats.best, worth)
 		xp += 320 + mini(580, roundi(worth / 195.0))
 		bonus = 1800
+		if report.get("called",false) and report.get("point","") == "boat":
+			bonus += 3200
+			xp += 180
+			report["rescue_bonus"] = 3200
 		for task in db.tasks:
 			if task.id in done: continue
 			var paper = find(task.key)

@@ -319,4 +319,28 @@ for at in [.0,.22,.27,.67,1.563,2.14]:
 save('thunder',x,.86)
 for key, length in [('wind',23),('night',17),('shore',15),('rain',17)]:
     field(key, length)
+
+
+# A low-revving marine engine, exhaust flutter and propeller wash.
+rng = np.random.default_rng(2102)
+t = time(9)
+rate = 51 + .83*sin(t*3.4)+.42*sin(t*11)+.26*sin(t*26.22)
+phase = np.cumsum(rate) * tau/SR
+exhaust = (.42 + .58 * np.maximum(0,sin(phase))**4) * noise(t, 61, 509)
+motor = .43*exhaust + .07*noise(t,660,4320) + .16*noise(t,230,1390)
+for h, amp in [(.5,.18),(1,.71),(2,.47),(3,.32),(4,.24),(5,.13),(7,.11),(9,.079),(13,.04)]:
+    motor += amp*sin(phase*h + h*.31) * (1+.071*sin(t*4*h))
+save('motor', np.column_stack([motor,motor]), .69, True)
+t = time(2.25)
+x = np.zeros_like(t)
+for at in [.02,.58]:
+    a = time(.53)
+    sig0 = np.zeros_like(a)
+    for freq in [292,353]:
+        p = tau*(freq*a+.21*exp(-a*46)+.029*sin(a*78))
+        sig0 += sin(p) + .49*sin(2*p)+.31*sin(3*p)+.19*sin(4*p)
+    mix(x,at, np.tanh(sig0*.61)*np.clip(a*55,0,1)*np.clip((.41-a)*19,0,1))
+for offset,gain in [(.123,.26),(.332,.15),(.465,.075),(.61,.032)]:
+    mix(x,offset,x.copy(),gain)
+save('horn',x,.66)
 print(len(list(DEST.glob('*.ogg'))), 'sound files')

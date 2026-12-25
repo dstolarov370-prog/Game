@@ -95,7 +95,7 @@ func home_draw():
 		var area = Rect2(1128, 769, 490, 42)
 		draw_rect(area, shade(INK,.78))
 		label(area, note, 17, PAPER, MONO)
-	t(101, 639, "0.3.0     /     БЕРЕГ", 16, MUTED, MONO)
+	t(101, 639, "0.3.1     /     ПЕРЕПРАВА", 16, MUTED, MONO)
 	var bx = 1412
 	var by = 838
 	fade(Rect2(bx - 32, by - 20, 427, 116), Color("0d131400"), Color("0e1415da"))
@@ -133,7 +133,11 @@ func loading():
 	t(95, 408, FORECAST[sky_index] + "    /    " + HOUR[sky_index] + "    /    25 минут", 22, PAPER, UI)
 	solid(95, 482, 601, 1, LINE)
 	var q = p.selected_task()
-	if not q.is_empty():
+	if r.start_index == RAID.LAKE_START:
+		t(95, 510, "ПЕРЕПРАВА     /     КАНАЛ 03", 18, AMBER, MONO)
+		t(95, 546, "Сигнал с острова", 28, HI, SEMI)
+		paragraph(95, 596, 601, "Плывите к маяку. Подойдите к рации и нажмите " + cfg.label("interact") + ". Через 95 секунд катер будет у причала на южном берегу. Патруль тоже слышит передачу. За выход на вызванном катере вы получите ещё 3 200 ₽ и 180 опыта.", 22, PAPER, UI, 32)
+	elif not q.is_empty():
 		t(95, 510, "ПОРУЧЕНИЕ     /     " + q.area.to_upper(), 18, AMBER, MONO)
 		t(95, 546, q.title, 28, HI, SEMI)
 		paragraph(95, 596, 601, q.hint, 22, PAPER, UI, 32)
@@ -228,7 +232,7 @@ func results():
 	solid(left, 671, 636, 1, LINE)
 	t(left, 705, "Опыт", 23, MUTED)
 	t(left, 739, "+%d" % d.xp, 38, HI, SEMI)
-	t(left + 254, 705, "Зачислено", 23, MUTED)
+	t(left + 254, 705, "Зачислено" if not d.has("rescue_bonus") else "Зачислено с премией за вызов", 21, MUTED)
 	t(left + 254, 739, "+" + money(d.bonus), 38, COOL if d.bonus > 0 else HI, SEMI)
 	if d.completed.size() > 0:
 		t(left, 833, "ВЫПОЛНЕНО   •   " + str(d.completed.size()), 18, AMBER, MONO)

@@ -9,10 +9,13 @@ signal marker_changed()
 const LIMIT = 1500.0
 const SIGNAL_TIME = 600.0
 const EXIT_SECONDS = 8.0
+const HARBOR = preload("res://raid/harbor.gd")
+const LAKE_START = 3
 const STARTS = [
 	{"name": "Южный просёлок", "pos": Vector2(-66.0, 126.0), "look": Vector2(-39.0, 76.0), "exit": "east", "area": "Мотель «Ласточка»"},
 	{"name": "Сосновый перелесок", "pos": Vector2(-450.0, 9.0), "look": Vector2(-464.0, -61.0), "exit": "east", "area": "Липки"},
-	{"name": "Железнодорожная насыпь", "pos": Vector2(493.0, 150.0), "look": Vector2(482.0, 76.0), "exit": "west", "area": "Товарная"}
+	{"name": "Железнодорожная насыпь", "pos": Vector2(493.0, 150.0), "look": Vector2(482.0, 76.0), "exit": "west", "area": "Товарная"},
+	{"name": "Восточный берег", "pos": Vector2(-38.0, -170.0), "look": HARBOR.TRANSMITTER, "exit": "west", "area": "Радиомаяк на острове"}
 ]
 const EXITS = {
 	"west": {"name": "Западная застава", "pos": Vector2(-612.2, 82.0), "range": 8.6, "open": 0.0, "code": "01"},
@@ -68,6 +71,9 @@ var aimed = false
 var exit_hold = 0.0
 var close_exit = ""
 var has_signaled = false
+var called = false
+var boat_time = SIGNAL_TIME
+var harbor
 var waypoint = null
 var viewmodel
 var effects
@@ -145,6 +151,9 @@ func load_step():
 			add_child(level)
 			level.init_level(land, settings, not draw_enabled)
 		16:
+			harbor = HARBOR.new()
+			add_child(harbor)
+			harbor.setup(self)
 			nav = ROUTES.new()
 			nav.prepare(land, level, grove)
 			for x in level.loot: index_object(x)
@@ -167,7 +176,7 @@ func load_step():
 			if draw_enabled: install_presentation()
 		20:
 			if draw_enabled: grove.update_patch(player.position, true)
-			seed_marker()
+			seed_marker(true)
 		_:
 			level.build_step(phase - 6)
 	scale_profile[phase] = Time.get_ticks_msec() - stamp
@@ -207,6 +216,7 @@ func configure(cfg):
 		climate.configure(settings)
 		grove.configure(settings)
 		level.configure(settings)
+		harbor.configure(settings)
 		if effects: effects.configure(settings)
 
 func start():
@@ -219,7 +229,10 @@ func start():
 	if audio: audio.ambience(weather)
 	return true
 
-func seed_marker():
+func seed_marker(initial = false):
+	if initial and start_index == LAKE_START:
+		waypoint = HARBOR.TRANSMITTER
+		return
 	var q = profile.selected_task()
 	if q.is_empty(): return
 	if profile.amount(q.key) > 0:
@@ -227,6 +240,11 @@ func seed_marker():
 		return
 	var p = land.pads.get(q.pad, {})
 	waypoint = Vector2(p.x, p.z) if not p.is_empty() else Vector2(-161, -142)
+
+func lake_target():
+	if called or until_exit("boat") <= HARBOR.NOTICE:
+		return Vector2(HARBOR.LADDER.x,HARBOR.LADDER.z)
+	return HARBOR.TRANSMITTER
 
 func place_marker(p):
 	waypoint = p
@@ -371,6 +389,8 @@ func can_reach(obj, max_dist = 2.75):
 	return ray.is_empty() or ray.collider == obj.get("body") or (obj.type == "body" and ray.position.distance_to(p) < 0.22)
 
 func trace_focus():
+	if harbor.at_ladder(player): return HARBOR.CLIMB
+	if player.deep: return {}
 	var eye = player.eye.global_position
 	var f = - player.eye.global_basis.z
 	var hit = player.ray(eye, eye + f * 2.64, 1 | 4)
@@ -402,6 +422,11 @@ func trace_focus():
 
 func focus_text(obj):
 	if obj.is_empty(): return ""
+	if obj.type == "climb": return "Подняться по трапу"
+	if obj.type == "signal":
+		if has_signaled: return "Катер на месте · отметить трап"
+		if called or boat_time - elapsed <= HARBOR.NOTICE: return "Отметить трап"
+		return "Вызвать катер"
 	if obj.type == "door":
 		if obj.lock != "": return "Открыть ключом · 107" if profile.amount(obj.lock) > 0 else "Заперто · ключ 107"
 		return "Закрыть" if obj.open else "Открыть"
@@ -437,12 +462,27 @@ func animate_doors(dt):
 			animating.erase(obj)
 
 func interact():
-	if is_over or arms.busy or player.deep: return false
+	if is_over or arms.busy: return false
 	if job != "":
 		cancel_job()
 		return false
 	look_target = trace_focus()
 	if look_target.is_empty(): return false
+	if look_target.type == "climb":
+		harbor.climb_start = player.position
+		action("climb",look_target,1.74,"Подъём на причал")
+		sound("step_metal",.61)
+		noise(21.)
+		return true
+	if look_target.type == "signal":
+		if called or boat_time - elapsed <= HARBOR.NOTICE:
+			place_marker(lake_target())
+			sound("radio",.42)
+			message("Причал отмечен на компасе")
+			return true
+		action("signal", look_target, 3.4, "Передача координат · канал 03")
+		sound("radio", .86)
+		return true
 	if look_target.type == "door":
 		handle_door(look_target)
 		return true
@@ -491,15 +531,31 @@ func progress():
 
 func advance_job(dt):
 	if job == "": return
-	if player.deep or (job == "search" and not can_reach(job_data, 2.93)):
+	if (player.deep and job != "climb") or (job in ["search", "signal"] and not can_reach(job_data, 2.93)):
 		cancel_job()
 		return
 	job_left -= dt
+	if job == "climb":
+		for offset in [.52,.93,1.31]:
+			if job_left <= offset and job_left + dt > offset: sound("step_metal", .55)
+		harbor.climb(player, minf(1.,progress()))
+		if job_left <= 0.: sound("step_wood",.78)
 	if job_left > 0.0: return
 	var thing = job_data
 	var mode = job
 	cancel_job()
-	if mode == "use": vitals.apply(thing)
+	if mode == "signal":
+		called = true
+		boat_time = minf(boat_time, elapsed + HARBOR.NOTICE)
+		report["called"] = true
+		place_marker(lake_target())
+		sound("radio", .87)
+		message("Вызов принят · жёлтый трап отмечен на компасе")
+		message("Патруль услышал сигнал", true)
+		for guard in guards:
+			if guard.district in ["pier","boat"]:
+				guard.hear(land.point(-208,-39), 147., true)
+	elif mode == "use": vitals.apply(thing)
 	elif mode == "search":
 		if not thing.searched:
 			report.opened += 1
@@ -514,8 +570,15 @@ func exits() -> Array:
 func exit_distance(id) -> float:
 	return EXITS[id].pos.distance_to(Vector2(player.position.x, player.position.z))
 
+func until_exit(id):
+	return (boat_time if id == "boat" else EXITS[id].open) - elapsed
+
 func exit_tick(dt):
-	if elapsed >= SIGNAL_TIME and not has_signaled:
+	harbor.tick(self, dt)
+	if not called and waypoint == HARBOR.TRANSMITTER and until_exit("boat") <= HARBOR.NOTICE and job != "signal":
+		place_marker(lake_target())
+		message("Катер выйдет по расписанию · идите к причалу")
+	if elapsed >= boat_time and not has_signaled:
 		has_signaled = true
 		message("Катер на месте. Доступен выход через причал")
 		sound("radio")
@@ -523,14 +586,14 @@ func exit_tick(dt):
 	for id in exits():
 		var exit = EXITS[id]
 		var dist = exit_distance(id)
-		if dist <= exit.range and (id != "boat" or player.position.y > 1.91):
+		if dist <= exit.range and (id != "boat" or (job != "climb" and player.position.y > 1.91)):
 			within = id
 			break
 	if within != close_exit:
 		if exit_hold > 0.1 and within == "": message("Эвакуация прервана")
 		close_exit = within
 		exit_hold = 0.0
-	if within != "" and elapsed >= EXITS[within].open:
+	if within != "" and until_exit(within) <= 0.:
 		exit_hold += dt
 		if exit_hold >= EXIT_SECONDS: end(true, EXITS[within].name)
 	var edge = minf(640.0 - absf(player.position.x), 448.0 - absf(player.position.z))
@@ -554,10 +617,10 @@ func tick(dt, command = {}):
 		arms.cancel()
 	if controls.get("interact", false): interact()
 	if controls.get("quick", 0) > 0: quick_use(controls.quick)
-	if job != "" and (controls.get("pull", false) or controls.get("sprint", false)): cancel_job()
+	if job != "" and (controls.get("pull", false) or (job != "climb" and controls.get("sprint", false))): cancel_job()
 	if arms.busy or job != "" or arms.gun.is_empty() or arms.obstruction > 0.26: controls.aim = false
 	controls.busy = arms.busy or job != ""
-	player.drive(dt, controls)
+	if job != "climb": player.drive(dt, controls)
 	animate_doors(dt)
 	advance_job(dt)
 	arms.tick(dt, controls)
@@ -575,7 +638,7 @@ func tick(dt, command = {}):
 	if is_over: return
 	focus_clock -= dt
 	if focus_clock <= 0.0:
-		look_target = trace_focus() if not player.deep else {}
+		look_target = trace_focus()
 		focus_clock = 0.074
 	if not profile.active.is_empty() and not can_reach(profile.active, 3.42): profile.loot_end()
 	if viewmodel: viewmodel.tick(dt)

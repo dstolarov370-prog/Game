@@ -75,6 +75,7 @@ func chart_key(kind, key):
 		"names": show_names = not show_names
 		"grid": show_grid = not show_grid
 		"qmark": map_mark(target_for(p.selected_task()))
+		"beacon": map_mark(r.lake_target() if p.in_raid else RAID.HARBOR.TRANSMITTER)
 		"entry":
 			if p.ready_weapon() and not p.read_only: app.begin(spawn_index, WEATHER[sky_index])
 			else: nav("inventory")
@@ -114,6 +115,8 @@ func chart_symbols():
 	var destination = target_for(q)
 	var chosen = here()
 	var ex = r.exits() if p.in_raid else [RAID.STARTS[spawn_index].exit, "boat"]
+	var lake = spawn_index == RAID.LAKE_START or (p.in_raid and r.called)
+	if lake: destination = r.lake_target() if p.in_raid else RAID.HARBOR.TRANSMITTER
 	var goal = r.waypoint if p.in_raid else (pin if pin != null else destination)
 	var naming = show_names
 	if naming:
@@ -123,11 +126,15 @@ func chart_symbols():
 			if key in HIDDEN or (chart_scale < 1.25 and key in SMALL): continue
 			var at = to_screen(pad_pos(key))
 			if not inside.has_point(at): continue
-			var selected = not q.is_empty() and q.pad == key
+			var selected = key == "island" if lake else not q.is_empty() and q.pad == key
 			var title = pads[key].title if key != "island" else "Остров"
+			if key == "island" and lake:
+				title = "Рация · 03"
+				at = to_screen(RAID.HARBOR.TRANSMITTER)
 			if key == "motel": title = "Мотель"
 			if key == "checkpoint": title = "КПП «Юг»"
-			var hover = mark("pad/" + key, Rect2(at - Vector2(32, 21), Vector2(64, 57)))
+			var action = "beacon" if key == "island" and lake else "pad/" + key
+			var hover = mark(action, Rect2(at - Vector2(32, 21), Vector2(64, 57)))
 			if hover: draw_circle(at, 24.0, shade(HI, 0.16))
 			var c = YELLOW if selected or hover else (Color("b8c0b5") if key in SMALL else PAPER)
 			mist_label(at + Vector2(0, 13 if selected else 0), title, c)
@@ -138,11 +145,18 @@ func chart_symbols():
 			else:
 				draw_circle(at, 5.4, Color("101414"), true, -1, true)
 				draw_circle(at, 3.0, shade(c, 0.86), true, -1, true)
+	if p.in_raid and r.until_exit("boat") < RAID.HARBOR.CROSSING and r.until_exit("boat") > 0.:
+		var ship = r.harbor.hull_body.position
+		var buoy = to_screen(Vector2(ship.x,ship.z))
+		if inside.has_point(buoy) and buoy.distance_to(to_screen(RAID.EXITS.boat.pos)) > 32.:
+			draw_circle(buoy,12.,Color("131919"))
+			draw_arc(buoy,12.,0.,TAU,28,COOL,1.5,true)
+			draw_colored_polygon(PackedVector2Array([buoy+Vector2(-5,-6),buoy+Vector2(5,-6),buoy+Vector2(5,2),buoy+Vector2(0,8),buoy+Vector2(-5,2)]),COOL)
 	for id in ex:
 		var def = RAID.EXITS[id]
 		var pos = to_screen(def.pos)
 		if not inside.has_point(pos): continue
-		var open = def.open <= 0.0 or (p.in_raid and r.elapsed >= def.open)
+		var open = r.until_exit(id) <= .0 if p.in_raid else def.open <= .0
 		var b = Rect2(pos - Vector2(18, 18), Vector2(36, 36))
 		var hot = mark("exit/" + id, b.grow(5.0))
 		var fg = COOL if open else PAPER
@@ -160,7 +174,7 @@ func chart_symbols():
 			var c = HI if i == spawn_index else PAPER
 			draw_circle(pos, 18.0, AMBER if i == spawn_index else INK, true, -1, true)
 			draw_arc(pos, 18.0, 0.0, TAU, 28, c if hot or i != spawn_index else AMBER, 1.8, true)
-			label(Rect2(pos - Vector2(19.0, 18.0), Vector2(38, 36)), ["А", "Б", "В"][i], 19, INK if i == spawn_index else c, SEMI)
+			label(Rect2(pos - Vector2(19.0, 18.0), Vector2(38, 36)), "АБВГ"[i], 19, INK if i == spawn_index else c, SEMI)
 			if i == spawn_index: draw_arc(pos, 22.0 + fposmod(time, 1.66) * 10.0, 0.0, TAU, 40, shade(AMBER, 1.0 - fposmod(time, 1.66) / 1.66), 1.8, true)
 	else:
 		var pos = to_screen(chosen)
@@ -254,14 +268,14 @@ func exit_rows(x, y, width):
 	for id in list:
 		var def = RAID.EXITS[id]
 		var dist = def.pos.distance_to(here())
-		var left = def.open - (r.elapsed if p.in_raid else 0.0)
+		var left = r.until_exit(id) if p.in_raid else def.open
 		var b = Rect2(x, at, width, 71)
 		var hot = mark("exit/" + id, b)
 		var c = COOL if left <= 0 else MUTED
 		draw_rect(b, shade(c, 0.135 if hot else 0.042))
 		glyph("exit" if left <= 0 else "lock", x + 29, at + 35, 25, c)
 		t(x + 57, at + 7, def.name, 21, HI, SEMI)
-		t(x + 58, at + 36, "Открыто" if left <= 0 else ("Откроется через " + clock(left) if p.in_raid else "Через 10 минут от начала"), 18, c, UI)
+		t(x + 58, at + 36, "Открыто" if left <= 0 else ("Откроется через " + clock(left) if p.in_raid else "Через 10 минут или по рации"), 18, c, UI)
 		t(x + width - 148, at + 20, "%d м" % roundi(dist), 19, HI, MONO, 127, END)
 		at += 78
 
@@ -281,8 +295,16 @@ func plan():
 		metric(x, 203, w, "pin", "Позиция", zone)
 		metric(x, 265, w, "target", "До отметки", "%d м" % roundi(goal.distance_to(loc)) if goal != null else "—")
 		exit_rows(x, 363, w)
-		t(x, 612, "ПОРУЧЕНИЕ", 18, AMBER, MONO)
-		if not q.is_empty():
+		var lake = spawn_index == RAID.LAKE_START or r.called
+		t(x, 612, "ПЕРЕПРАВА   /   03" if lake else "ПОРУЧЕНИЕ", 18, AMBER, MONO)
+		if lake:
+			var early = r.lake_target() == RAID.HARBOR.TRANSMITTER
+			var title = "Сигнал с острова" if early else ("Катер на месте" if r.has_signaled else "На причал")
+			var hint = "Найдите рацию под мигающей антенной на острове. Вызовите катер и уйдите на нём, чтобы получить ещё 3 200 ₽." if early else "Со стороны озера подплывите к жёлтому трапу. Поднимитесь на настил, укройтесь за ящиками и дождитесь эвакуации."
+			t(x, 657, title, 27, HI, SEMI)
+			paragraph(x, 710, w, hint, 21, PAPER, UI, 30)
+			button("beacon", Rect2(x, 882, 264, 57), "Где рация" if early else "Где трап", 6, "pin")
+		elif not q.is_empty():
 			t(x, 657, q.title, 27, HI, SEMI)
 			paragraph(x, 710, w, q.hint, 21, PAPER, UI, 30)
 			button("qmark", Rect2(x, 882, 264, 57), "Показать цель", 6, "pin")
@@ -292,27 +314,30 @@ func plan():
 		t(x, 113, "КЛЮЧИ", 38, HI, TITLE)
 		t(x + 211, 131, "1,15 км²   /   25 минут", 19, MUTED, MONO, w - 211, END)
 		t(x, 197, "ТОЧКА ВХОДА", 18, MUTED, MONO)
-		for i in 3:
+		for i in RAID.STARTS.size():
 			var d = RAID.STARTS[i]
-			var rect = Rect2(x, 233 + i * 70, w, 62)
+			var rect = Rect2(x, 222 + i * 58, w, 54)
 			var hot = mark("start/%d" % i, rect)
 			var current = i == spawn_index
 			var tint = AMBER if current else MUTED
 			draw_rect(rect, shade(tint, 0.143 if current or hot else 0.057))
 			stroke(rect, shade(tint, 0.77 if current else 0.21))
 			var at = rect.position
-			draw_circle(at + Vector2(32, 31), 17.5, tint, true, -1, true)
-			label(Rect2(at.x + 12, at.y + 10, 40, 40), "АБВ" [i], 18, INK, SEMI)
-			t(x + 67, at.y + 6, d.name, 20, HI, SEMI)
-			t(x + 67, at.y + 32, d.area, 17, PAPER)
-			if current: glyph("yes", x + w - 36, at.y + 31, 24, AMBER)
+			draw_circle(at + Vector2(32, 27), 17.5, tint, true, -1, true)
+			label(Rect2(at.x + 12, at.y + 6, 40, 40), "АБВГ"[i], 18, INK, SEMI)
+			t(x + 67, at.y + 3, d.name, 20, HI, SEMI)
+			t(x + 67, at.y + 27, d.area, 17, PAPER)
+			if current: glyph("yes", x + w - 36, at.y + 27, 24, AMBER)
 		t(x, 459, "ОБСТАНОВКА", 18, MUTED, MONO)
 		t(x + 301, 459, HOUR[sky_index], 18, MUTED, MONO, w - 301, END)
 		for i in 3: button("weather/%d" % i, Rect2(x + i * 191, 495, 182, 53), FORECAST[i], 6 if i == sky_index else 5, "yes" if i == sky_index else "", true, 20)
 		exit_rows(x, 586, w)
 		solid(x, 796, w, 1, LINE)
-		t(x, 818, "ПОРУЧЕНИЕ", 17, AMBER, MONO)
-		if not q.is_empty():
+		t(x, 818, "ДОПОЛНИТЕЛЬНЫЙ МАРШРУТ" if spawn_index == RAID.LAKE_START else "ПОРУЧЕНИЕ", 17, AMBER, MONO)
+		if spawn_index == RAID.LAKE_START:
+			t(x, 855, "Сигнал с острова", 23, HI, SEMI)
+			t(x, 896, "Рация → причал   •   +3 200 ₽", 18, PAPER, UI)
+		elif not q.is_empty():
 			t(x, 855, q.title, 23, HI, SEMI)
 			t(x, 896, q.area + "    •    +" + money(q.reward), 18, PAPER, UI)
 		else: t(x, 855, "Свободный выход", 23, HI, SEMI)
