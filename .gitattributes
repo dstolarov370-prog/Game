@@ -5,3 +5,4 @@
 *.tscn text eol=lf
 *.ogg binary
 *.k98 binary
+START_RU.txt text eol=crlf

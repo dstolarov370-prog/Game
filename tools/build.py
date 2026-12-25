@@ -8,6 +8,7 @@ patcher. Nothing reads from the old directory, scripts or project settings.
 import argparse
 import hashlib
 import io
+import re
 from pathlib import Path
 import shutil
 import struct
@@ -158,13 +159,33 @@ def make_release(folder, prefix):
     patch.write_bytes(prefix)
     dist = ROOT / 'dist'
     dist.mkdir(exist_ok=True)
-    package = dist / 'Kromka98_Win64.zip'
+    version = re.search(r'config/version="([0-9.]+)"', (GAME / 'project.godot').read_text())[1]
+    script = ROOT / 'Kromka98_Join.cmd'
+    text = script.read_text()
+    for key, value in [('VERSION', version), ('NEW_SHA', sha(folder / 'Kromka98.pck')), ('PATCH_SHA', sha(patch))]:
+        text, count = re.subn(fr'set "{key}=[^"]+"', f'set "{key}={value}"', text)
+        if count != 1:
+            raise ValueError(f'Invalid installer field {key}')
+    script.write_text(text, newline='\r\n')
+    patch_zip = dist / f'Kromka98_{version}_Update.zip'
+    with zipfile.ZipFile(patch_zip, 'w', zipfile.ZIP_DEFLATED, compresslevel=6) as z:
+        for item in (script, patch, ROOT / 'START_RU.txt', ROOT / 'Kromka98_Licenses.zip'):
+            z.write(item, item.name)
+    package = dist / f'Kromka98_{version}_Win64.zip'
     with zipfile.ZipFile(package, 'w', zipfile.ZIP_DEFLATED, compresslevel=5) as z:
         for name in ('Kromka98.exe', 'Kromka98.pck'):
             z.write(folder / name, name)
         for name in ('START_RU.txt', 'Kromka98_Licenses.zip'):
             z.write(ROOT / name, name)
+    original = [ROOT / f'Kromka98_Win64.zip.{n:03}' for n in (1, 2, 3)]
+    entries = [f'{sha(path)}  {path.name}' for path in original + [patch]]
+    (ROOT / 'SHA256SUMS.txt').write_text('\n'.join(entries) + '\n')
+    print(sha(patch_zip), patch_zip)
     print(sha(package), package)
+    for zip_path in (package, patch_zip):
+        with zipfile.ZipFile(zip_path) as z:
+            if z.testzip() is not None:
+                raise ValueError(f'Bad release ZIP: {zip_path}')
 
 
 if __name__ == '__main__':
