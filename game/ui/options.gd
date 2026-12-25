@@ -10,7 +10,7 @@ const FIELDS = {
 	"inverse": "Инверсия по вертикали", "toggle_aim": "Прицел по нажатию", "toggle_crouch": "Приседание по нажатию", "toggle_sprint": "Бег по нажатию",
 	"fps": "Счётчик кадров", "compass": "Компас", "markers": "Метка на компасе", "hits": "Отметки попаданий", "hints": "Стартовые подсказки и часы",
 	"contrast": "Контраст", "gamma": "Яркость", "hud_scale": "Размер индикаторов",
-	"master": "Общая громкость", "music": "Музыка", "sounds": "Оружие и движения", "wind": "Окружение", "ui": "Интерфейс", "mute_focus": "Без звука в фоне"
+	"master": "Общая громкость", "music": "Фон главного меню", "sounds": "Оружие и движения", "wind": "Окружение", "ui": "Интерфейс", "mute_focus": "Без звука в фоне"
 }
 const COLUMNS = [
 	[["Экран", "preset", "mode", "resolution", "scale", "cap", "vsync", "gamma", "contrast"], ["Детализация", "texture", "shadow", "light", "reflect", "aa", "view", "plant", "effects"]],

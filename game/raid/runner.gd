@@ -238,5 +238,5 @@ func floor_surface():
 	var hit = ray(global_position + Vector3.UP * 0.13, global_position - Vector3.UP * 0.21)
 	if not hit.is_empty() and hit.collider.has_meta("surface"):
 		var s = hit.collider.get_meta("surface")
-		return "hard" if s in ["stone", "metal"] else "wood"
+		return "metal" if s == "metal" else ("hard" if s == "stone" else "wood")
 	return world.footstep(global_position)

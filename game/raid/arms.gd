@@ -23,6 +23,7 @@ var remaining = 0.0
 var load_key = ""
 var busy = false
 var loaded_event = false
+var bolt_event = false
 var obstruction = 0.0
 var scoped = false
 var hit_phase = 0.0
@@ -82,6 +83,7 @@ func cancel():
 	duration = 0.0
 	busy = false
 	loaded_event = false
+	bolt_event = false
 
 func progress() -> float:
 	return 0.0 if duration <= 0.0 else clampf(1.0 - remaining / duration, 0.0, 1.0)
@@ -92,6 +94,7 @@ func action(name, t):
 	remaining = duration
 	busy = true
 	loaded_event = false
+	bolt_event = false
 
 func change(target):
 	if target == slot or target not in SLOTS or profile.worn(target).is_empty() or job == "swap": return false
@@ -160,6 +163,9 @@ func advance(dt):
 			profile.changed()
 		loaded_event = true
 		if last_key != "toz": raid.sound("magin")
+	if job == "reload" and last_key != "toz" and not bolt_event and t >= .81:
+		bolt_event = true
+		raid.sound("bolt", .79)
 	if remaining <= 0.0:
 		var another = job == "reload" and last_key == "toz" and gun.rounds < spec.capacity and profile.amount(gun.loaded) > 0
 		cancel()

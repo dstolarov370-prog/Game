@@ -274,7 +274,12 @@ func enemy_shot(unit, origin, destination, hit, damage):
 	if is_over: return
 	combat_at = elapsed
 	report["incoming"] = report.get("incoming", 0) + 1
-	sound_at("k74" if unit.merc else "kedr", origin, 1.2, 161.0)
+	if audio:
+		var distance = player.eye.global_position.distance_to(origin)
+		audio.after(distance / 343.0, "k74" if unit.merc else "kedr", origin, 1.2, 161.0)
+		if unit.reload_timer > 0.0:
+			audio.after(.3, "magout", origin, .61, 24.0)
+			audio.after(1.87, "magin", origin, .79, 24.0)
 	if effects: effects.shot(origin, destination, hit, false, unit)
 	if unit.body_visual: unit.body_visual.fire()
 	if hit.get("collider") == player:
@@ -289,6 +294,9 @@ func enemy_shot(unit, origin, destination, hit, damage):
 func player_shot(key, from, destination, hits):
 	combat_at = elapsed
 	sound(key, 1.0)
+	if audio and not player.in_water and player.floor_surface() in ["metal", "hard", "wood"]:
+		var at = player.global_position + player.global_basis.x * 1.06
+		audio.after(.74 if key == "toz" else .47, "brass", at, .35, 11.0)
 	if viewmodel: viewmodel.fire()
 	var origin = from + player.eye.global_basis * Vector3(0.11, -0.127, -0.57)
 	if viewmodel: origin = viewmodel.muzzle()
