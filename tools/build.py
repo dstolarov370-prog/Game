@@ -171,6 +171,7 @@ def make_release(folder, prefix):
     with zipfile.ZipFile(patch_zip, 'w', zipfile.ZIP_DEFLATED, compresslevel=6) as z:
         for item in (script, patch, ROOT / 'START_RU.txt', ROOT / 'Kromka98_Licenses.zip'):
             z.write(item, item.name)
+    shutil.copyfile(patch_zip, ROOT / 'Kromka98_Patch.zip')
     package = dist / f'Kromka98_{version}_Win64.zip'
     with zipfile.ZipFile(package, 'w', zipfile.ZIP_DEFLATED, compresslevel=5) as z:
         for name in ('Kromka98.exe', 'Kromka98.pck'):
@@ -178,7 +179,7 @@ def make_release(folder, prefix):
         for name in ('START_RU.txt', 'Kromka98_Licenses.zip'):
             z.write(ROOT / name, name)
     original = [ROOT / f'Kromka98_Win64.zip.{n:03}' for n in (1, 2, 3)]
-    entries = [f'{sha(path)}  {path.name}' for path in original + [patch]]
+    entries = [f'{sha(path)}  {path.name}' for path in original + [patch, ROOT / 'Kromka98_Patch.zip']]
     (ROOT / 'SHA256SUMS.txt').write_text('\n'.join(entries) + '\n')
     print(sha(patch_zip), patch_zip)
     print(sha(package), package)

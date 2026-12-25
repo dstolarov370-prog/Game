@@ -1,4 +1,4 @@
-*.cmd text eol=crlf
+*.cmd -text whitespace=cr-at-eol
 *.gd text eol=lf
 *.gdshader text eol=lf
 *.godot text eol=lf
@@ -6,3 +6,5 @@
 *.ogg binary
 *.k98 binary
 START_RU.txt text eol=crlf
+*.zip binary
+*.png binary
