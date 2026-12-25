@@ -1,0 +1,7 @@
+*.cmd text eol=crlf
+*.gd text eol=lf
+*.gdshader text eol=lf
+*.godot text eol=lf
+*.tscn text eol=lf
+*.ogg binary
+*.k98 binary

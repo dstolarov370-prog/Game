@@ -1,0 +1,4 @@
+/build/
+/dist/
+/game/.godot/
+__pycache__/
