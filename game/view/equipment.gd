@@ -24,6 +24,7 @@ const SCHEMA = {
 }
 var hands = false
 var alternate = false
+var pattern = 0
 var mats = {}
 var gain = 1.0
 
@@ -39,10 +40,16 @@ func surface(tag):
 	for i in keys.size():
 		if i != 1: m.set_shader_parameter(keys[i], a[i])
 	m.set_shader_parameter("hands", hands)
+	m.set_shader_parameter("visor", tag == "lens" and not hands)
+	m.set_shader_parameter("field_grade", alternate)
+	if tag == "fatigue":
+		m.set_shader_parameter("pattern_offset", [Vector2.ZERO, Vector2(.46,.21), Vector2(.17,.63)][pattern])
+		m.set_shader_parameter("hue", [Color.WHITE, Color("e0d9bd"), Color("adc9ac")][pattern])
+	if tag == "webbing" and pattern == 2: m.set_shader_parameter("hue", Color("c9b091"))
 	m.set_shader_parameter("camera_gain", gain)
 	if alternate:
 		if tag == "fatigue":
-			m.set_shader_parameter("hue", Color("9fb2ba"))
+			m.set_shader_parameter("hue", [Color("92adb0"), Color("b1b8af"),Color("aab5cb")][pattern])
 			m.set_shader_parameter("camouflage", 0.24)
 		if tag in ["cloth", "webbing"]: m.set_shader_parameter("hue", Color("b2b69e"))
 	if tag == "mark": m.set_shader_parameter("lum", 0.073)

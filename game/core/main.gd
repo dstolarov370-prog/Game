@@ -80,6 +80,10 @@ func close_app():
 	if p.in_raid and is_instance_valid(r): r.end(false, "Отступление")
 	p.save()
 	cfg.save()
+	if audio:
+		audio.queue_free()
+		audio = null
+		await get_tree().create_timer(.34).timeout
 	get_tree().quit()
 
 func active(): return is_instance_valid(r) and r.simulation and not r.is_over
@@ -189,6 +193,7 @@ func apply_options(window = false):
 	if not cfg.save(): say("Не удалось сохранить настройки", true)
 
 func _process(delta):
+	if is_closing: return
 	var dt = minf(delta, 0.18)
 	if not desk: return
 	frame_samples += 1

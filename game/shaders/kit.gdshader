@@ -14,6 +14,9 @@ uniform float camouflage=0.;
 uniform float speckle=0.;
 uniform float lum=0.;
 uniform bool hands=false;
+uniform bool visor=false;
+uniform bool field_grade=false;
+uniform vec2 pattern_offset=vec2(0.);
 uniform float ads=0.;
 uniform float camera_gain=1.;
 varying vec3 local_n;
@@ -29,7 +32,7 @@ void vertex(){
 void fragment(){
 	// Clear only the view-model inside the exit pupil of the 4x optic.
 	if (hands && ads > .5 && length((FRAGCOORD.xy-.5*VIEWPORT_SIZE)/VIEWPORT_SIZE.y)<.296) discard;
-	vec2 uv=UV*repetition;
+	vec2 uv=UV*repetition+pattern_offset;
 	vec3 coat=texture(finish,uv).rgb;
 	vec4 micro=texture(detail,uv*(substrate==0 ? .32 : .82));
 	vec3 tint=COLOR.rgb*hue;
@@ -59,7 +62,25 @@ void fragment(){
 	}else if(substrate==4){
 		paint*=vec3(.89+.31*coat.g,.89+.185*coat.g,.83+.124*coat.g);
 	}
+	if(substrate==2){
+		// Fabric folds use model coordinates so the shading follows the pose.
+		float crease = sin(local_p.y*142.+sin(local_p.z*42.)*1.28+sin(local_p.x*36.));
+		float tension = smoothstep(.05,.53,abs(local_n.y));
+		paint *= 1.-.19*pow(1.-abs(crease),2.)*tension;
+		paint *= .92+.15*texture(finish,uv*4.1).r;
+		if(!hands && camouflage>0. && abs(local_p.x)>.204 && local_p.z>-.21){
+			float band = abs(local_p.y-1.34+.045*local_p.z);
+			vec3 tape = field_grade?vec3(.145,.102,.04):vec3(.046,.085,.079);
+			paint=mix(paint,tape*(.86+.29*coat.x),1.-smoothstep(.015,.017,band));
+			paint*=.64+.36*smoothstep(.0,.002,abs(band-.014));
+		}
+	}
 	vec3 base=paint*cover;
+	if(!hands && local_p.y<.52){
+		float grime = (1.-smoothstep(.07,.52,local_p.y))*smoothstep(.24,.66,coat.g);
+		base=mix(base,vec3(.064,.045,.028),grime*.53);
+		rough+=grime*.09;
+	}
 	float edge_dark=pow(1.-abs(local_n.y),3.);
 	base*=1.-.048*edge_dark;
 	if(!hands){
@@ -81,4 +102,12 @@ void fragment(){
 	NORMAL_MAP_DEPTH=grain;
 	AO=mix(.71,1.,micro.a);
 	EMISSION=base*lum;
+	if(visor){
+		// Anti-reflective coating with a faint layer of dust at the edges.
+		ALBEDO=mix(vec3(.009,.027,.032),vec3(.044,.088,.086),grazing);
+		METALLIC=.56;
+		ROUGHNESS=.118+.092*coat.b;
+		SPECULAR=.79;
+		EMISSION=vec3(.012,.036,.041)*smoothstep(-.05,.29,local_n.y);
+	}
 }

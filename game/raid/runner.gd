@@ -132,18 +132,20 @@ func drive(dt: float, action: Dictionary):
 	var input: Vector2 = action.get("move", Vector2.ZERO)
 	if input.length() > 1.0: input = input.normalized()
 	var lean = float(action.get("lean", 0.0))
-	crouched = action.get("crouch", false) or not can_stand()
-	var h = move_toward(body_height, 1.19 if crouched else 1.77, dt * 2.98)
+	var was_wet = in_water
+	feet_submerged = maxf(0.0, world.SEA - global_position.y)
+	crouched = (action.get("crouch", false) and feet_submerged < .72) or not can_stand()
+	var h = move_toward(body_height, 1.19 if crouched else 1.77, dt * (5.0 if in_water else 2.98))
 	if absf(h - body_height) > 5e-05:
 		capsule.height = h
 		hull.position.y = h * 0.5
 		body_height = h
 	posture = clampf((body_height - 1.19) / 0.58, 0.0, 1.0)
-	feet_submerged = maxf(0.0, 1.4 - global_position.y)
 	in_water = feet_submerged > 0.084
-	deep = feet_submerged > 1.13
+	deep = feet_submerged > (0.92 if deep else 1.10)
 	var floating = deep and velocity.y < 2.4
-	if in_water: wetness = 1.0
+	if in_water and not was_wet: footfall.emit("water", clampf(.57 - velocity.y * .087, .57, 1.24))
+	if deep: wetness = 1.0
 	wetness = move_toward(wetness, 0.0, dt * 0.024)
 	jump_cooldown = maxf(0.0, jump_cooldown - dt)
 	if stamina <= 1.0: spent = true
@@ -178,7 +180,7 @@ func drive(dt: float, action: Dictionary):
 		stamina -= 12.0
 		jump_cooldown = 0.44
 	elif floating:
-		velocity.y = lerpf(velocity.y, clampf((feet_submerged - 1.15) * 7.0, -1.7, 2.7), 1.0 - exp(-6.0 * dt))
+		velocity.y = lerpf(velocity.y, clampf((feet_submerged - minf(1.14, h - .43)) * 7.0, -1.7, 2.7), 1.0 - exp(-6.0 * dt))
 		if velocity.y < - 0.88: velocity.y = -0.88
 	else:
 		velocity.y = maxf(velocity.y - 18.8 * dt, -35.0)
@@ -199,11 +201,12 @@ func drive(dt: float, action: Dictionary):
 	pace = lerpf(pace, dist / maxf(dt, 0.001) if has_footing else 0.0, 1.0 - exp(-10.0 * dt))
 	step_length += dist if has_footing else 0.0
 	last_step_noise = move_toward(last_step_noise, 0.0, dt * 15.0)
-	if step_length >= (1.76 if running else (1.037 if crouched else 1.42)):
+	if step_length >= (1.09 if deep else (1.76 if running else (1.037 if crouched else 1.42))):
 		step_length = 0.0
 		step_count += 1
 		floor_kind = floor_surface()
 		var power = 1.0 if running else (0.24 if crouched or action.get("slow", false) else 0.62)
+		if floor_kind == "water": power = maxf(power, .76 if deep else .41)
 		last_step_noise = power * 28.0
 		footfall.emit(floor_kind, power)
 	var hold = focus and bool(action.get("hold", false)) and not spent

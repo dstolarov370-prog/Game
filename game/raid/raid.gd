@@ -257,6 +257,11 @@ func noise(radius, firearm = false):
 
 func footstep(surface, power):
 	footfalls += 1
+	if surface == "water":
+		var at = player.global_position + player.global_basis.x * (.16 if footfalls % 2 else -.16)
+		at.y = land.SEA
+		land.splash(at, power)
+		if effects: effects.spray(at, power * .45)
 	sound("step_" + surface, power * 0.86)
 	noise(27.5 * power)
 
@@ -264,6 +269,7 @@ func guard_step(p, speed):
 	var diff = player.position.distance_to(p)
 	if diff > 26.0: return
 	var mat = land.footstep(p)
+	if mat == "water": land.splash(p, .58)
 	var vol = 0.77 if player.ray(player.eye.global_position, p + Vector3.UP * 0.57).is_empty() else 0.227
 	sound_at("step_" + mat, p, vol * clampf(speed * 0.67, 0.6, 1.0), 26.0)
 
@@ -280,12 +286,14 @@ func enemy_shot(unit, origin, destination, hit, damage):
 		if unit.reload_timer > 0.0:
 			audio.after(.3, "magout", origin, .61, 24.0)
 			audio.after(1.87, "magin", origin, .79, 24.0)
-	if effects: effects.shot(origin, destination, hit, false, unit)
+	if effects: effects.shot(origin, false, unit)
+	var wet = water_strike(origin, destination)
 	if unit.body_visual: unit.body_visual.fire()
 	if hit.get("collider") == player:
 		vitals.hurt(damage, unit.faction_name + " · " + ("К-74" if unit.merc else "Рысь"), hit.position, origin, 0.37 if unit.merc else 0.17)
-	elif not hit.is_empty():
+	elif not hit.is_empty() and not wet:
 		impact_sound(hit)
+		if effects: effects.impact(hit)
 	var v = Geometry3D.get_closest_point_to_segment(player.eye.global_position, origin, destination)
 	if v.distance_to(player.eye.global_position) < 1.3 and hit.get("collider") != player:
 		sound("crack", 0.68)
@@ -300,18 +308,32 @@ func player_shot(key, from, destination, hits):
 	if viewmodel: viewmodel.fire()
 	var origin = from + player.eye.global_basis * Vector3(0.11, -0.127, -0.57)
 	if viewmodel: origin = viewmodel.muzzle()
-	if effects:
-		effects.shot(origin, destination, hits[0] if hits.size() else {}, true, null)
-		for i in range(1, hits.size()): effects.impact(hits[i])
-	if hits.size(): impact_sound(hits[0])
+	if effects: effects.shot(origin, true, null)
+	if hits.is_empty(): water_strike(from, destination)
+	for i in hits.size():
+		var hit = hits[i]
+		if water_strike(from, hit.position, i == 0): continue
+		if effects: effects.impact(hit)
+		if i == 0: impact_sound(hit)
 
-func impact_sound(hit):
-	if not hit.has("collider"): return
+func water_strike(origin, destination, audible = true):
+	var point = land.water_hit(origin, destination)
+	if point == null: return false
+	land.splash(point, 1.3)
+	if effects: effects.spray(point, 1.0)
+	if audible: sound_at("splash", point, 1.15, 52.0)
+	return true
+
+func hit_surface(hit):
 	var target = hit.collider
 	var material = target.get_meta("surface", "stone")
 	if target == player or target is KGuard: material = "soft"
 	elif target.name == "Почва": material = "dirt"
-	sound_at("hit_" + material, hit.position, 0.78, 41.0)
+	return material
+
+func impact_sound(hit):
+	if not hit.has("collider"): return
+	sound_at("hit_" + hit_surface(hit), hit.position, 0.78, 41.0)
 
 func enemy_down(unit, impact, headshot):
 	report.kills += 1
@@ -557,6 +579,7 @@ func tick(dt, command = {}):
 		focus_clock = 0.074
 	if not profile.active.is_empty() and not can_reach(profile.active, 3.42): profile.loot_end()
 	if viewmodel: viewmodel.tick(dt)
+	land.tick_rings(dt)
 	if effects: effects.tick(dt)
 	if audio:
 		audio.update_game(self, dt)

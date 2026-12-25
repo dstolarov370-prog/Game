@@ -75,7 +75,8 @@ func setup(terrain, sky_type = "clear"):
 	land.water.set_shader_parameter("solar", sundir)
 	land.water.set_shader_parameter("sky_gain", 0.42 if dusk else 0.48)
 	land.ground.set_shader_parameter("wet", 0.34 if mist else 0.035)
-	land.water.set_shader_parameter("ripple", 1.26 if mist else 0.86)
+	land.water.set_shader_parameter("ripple", 1.38 if mist else (0.64 if dusk else 0.92))
+	land.water.set_shader_parameter("rain", 1.0 if mist else 0.0)
 
 func configure(settings):
 	env.adjustment_brightness = settings.get("gamma", 100) * 0.01

@@ -51,7 +51,7 @@ func home_draw():
 	var dx = 8.0 * sin(time * 0.53) + parallax.x * 32.0
 	var portrait = Rect2(1367.0 - w * 0.5 + dx + intro * 18.0, 67.0 + sin(time * 1.3) * 2.0 + parallax.y * 10.0 + intro * 10.0, w, h)
 	if face:
-		draw_texture_rect(face, portrait, false, Color("d3d4d1"))
+		draw_texture_rect(face, portrait, false, Color.WHITE if exhibit else Color("d3d4d1"))
 	fade(Rect2(1006, 355, rect.end.x - 1006, rect.end.y - 355), Color("11151600"), Color("11161952"), true)
 	fade(Rect2(1528, 0, rect.end.x - 1528, rect.end.y), Color("0a111200"), Color("071011ad"))
 	fade(Rect2(rect.position.x, 715, rect.size.x, rect.end.y - 715), Color("0b101000"), Color("0b1010fc"), true)
@@ -90,6 +90,12 @@ func home_draw():
 		t(kx + 35, 833, "+" + money(q.reward), 21, COOL, SEMI)
 		t(kx + 210, 833, "+%d опыта" % q.xp, 21, PAPER, UI)
 
+	if exhibit and (ROTATE_AREA.has_point(ptr) or rotating):
+		var note = "ЛКМ  Поворот     Колесо  Масштаб     ПКМ  Сброс"
+		var area = Rect2(1128, 769, 490, 42)
+		draw_rect(area, shade(INK,.78))
+		label(area, note, 17, PAPER, MONO)
+	t(101, 639, "0.3.0     /     БЕРЕГ", 16, MUTED, MONO)
 	var bx = 1412
 	var by = 838
 	fade(Rect2(bx - 32, by - 20, 427, 116), Color("0d131400"), Color("0e1415da"))

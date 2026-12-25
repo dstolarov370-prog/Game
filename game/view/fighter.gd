@@ -10,6 +10,7 @@ const SHOULDER = Vector3(0.0, 1.41, -0.04)
 const NECK = Vector3(0.0, 1.485, -0.052)
 const STOCK = Vector3(0.11, 1.382, -0.38)
 static var styles = {}
+static var additions = {}
 var art
 var pieces = {}
 var model
@@ -30,20 +31,33 @@ var preview = false
 var compact = false
 var age = 0.0
 var profile_version = -1
-var damage_sway = 0.0
-var arm_fx = 0.0
+var detail_weapon
+var weapon_parts = {}
+var weapon_id = ""
+var near_weapon = false
 
 func setup(unit = null):
 	var mature = (unit and unit.merc)
 	preview = unit == null
 	compact = not mature and not preview
-	var variant = 1 if mature else 0
+	var pattern = 0 if preview else unit.serial % 3
+	var variant = pattern + (3 if mature else 0)
 	if not styles.has(variant):
 		var factory = CERT.new()
 		factory.alternate = mature
+		factory.pattern = pattern
 		styles[variant] = factory
 	art = styles[variant]
 	model = art.model("actor", self, pieces)
+	if not additions.has(mature):
+		additions[mature] = preload("res://view/field_kit.gd").new().build(mature)
+	for part in additions[mature]:
+		var details = MeshInstance3D.new()
+		details.name = "Оснастка"
+		details.mesh = additions[mature][part]
+		details.visibility_range_end = 32.0 if not preview else 0.0
+		details.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+		pieces[part].add_child(details)
 	pieces.Short.visible = compact
 	pieces.Long.visible = not compact
 	pieces.Pack.visible = mature or preview
@@ -52,8 +66,20 @@ func setup(unit = null):
 		for part in [pieces.Short, pieces.Long]: part.extra_cull_margin = 0.26
 	stride = 0.34 if preview else float(unit.serial) * 0.54
 	if not preview:
-		var ground = unit.global_position
 		fall_dir = -1.0 if unit.serial % 2 == 0 else 1.0
+
+func display_weapon(key):
+	if weapon_id == key: return
+	weapon_id = key
+	if detail_weapon: detail_weapon.queue_free()
+	detail_weapon = null
+	weapon_parts.clear()
+	pieces.Short.visible = false
+	pieces.Long.visible = false
+	if key.is_empty(): return
+	detail_weapon = art.model("arms/" + key, pieces.Arms, weapon_parts)
+	detail_weapon.position = STOCK
+	detail_weapon.rotation.y = .112
 
 func rotate_at(origin: Vector3, rot: Vector3):
 	var b = Basis.from_euler(rot)
@@ -68,8 +94,7 @@ func outfit(profile, slot = "primary"):
 	if chosen.is_empty(): chosen = profile.worn("secondary")
 	if chosen.is_empty(): chosen = profile.worn("pistol")
 	compact = chosen.get("key", "") in ["pm", "kedr"]
-	pieces.Short.visible = compact
-	pieces.Long.visible = not compact and not chosen.is_empty()
+	display_weapon(chosen.get("key", ""))
 
 func fire():
 	recoil = 1.0
@@ -91,6 +116,17 @@ func pose(unit, dt):
 	var timer = 0.0
 	if unit:
 		var d = unit.global_position.distance_squared_to(unit.player.global_position)
+		if not near_weapon and d < 26.0 * 26.0:
+			if not detail_weapon: display_weapon("kedr" if compact else "k74")
+			near_weapon = true
+			detail_weapon.visible = true
+			pieces.Long.visible = false
+			pieces.Short.visible = false
+		elif near_weapon and d > 34.0 * 34.0:
+			near_weapon = false
+			detail_weapon.visible = false
+			pieces.Long.visible = not compact
+			pieces.Short.visible = compact
 		if alive and d > 9000.0 and last_pose > -1.0 and age - last_pose < 0.1: return
 		last_pose = age
 		vel = unit.global_basis.inverse() * unit.velocity
@@ -125,7 +161,7 @@ func pose(unit, dt):
 	var pitch = -0.054 - motion * 0.062 - pain * 0.23 - reload0 * 0.116 + sin(elapsed * 2.48) * 0.008
 	var torso = rotate_at(WAIST, Vector3(pitch + 0.21 * dead * fall_dir, yaw, flank * motion * - 0.09 + pain * 0.06))
 	torso.origin += Vector3(0.02 * walk, height, 0.017 * motion)
-	var hold = (-0.263 if compact else - 0.204) if not preview else - 0.388
+	var hold = (-0.263 if compact else - 0.204) if not preview else (-0.82 if weapon_id.is_empty() else -0.388)
 	var arm_ang = lerpf(hold, aim_pitch + 0.087, lift) + recoil * 0.061 + 0.033 * motion * absf(t) - 0.31 * run - 0.42 * reload0 - 0.52 * dead
 	var hands = torso * rotate_at(SHOULDER, Vector3(arm_ang, 0.02 + reload0 * 0.21 + 0.04 * walk, -0.07 * lift - 0.32 * reload0))
 	var neck = torso * rotate_at(NECK, Vector3(aim_pitch * 0.73 + lift * 0.026 - pain * 0.24 + 0.044, head_motion, -0.14 * lift - 0.431 * dead))
@@ -133,6 +169,10 @@ func pose(unit, dt):
 	for k in ["Torso", "Rig", "Pack", "Vest"]: pieces[k].transform = torso
 	for k in ["Arms", "Long", "Short"]: pieces[k].transform = hands
 	end_muzzle = to_global(hands * (STOCK + Vector3(-0.074, 0.0, -0.381 if compact else - 0.638)))
+	if near_weapon:
+		end_muzzle = detail_weapon.to_global(Vector3(0,0,-.381 if compact else -.656))
+		if weapon_parts.has("Bolt"): weapon_parts.Bolt.position.z = recoil * .042
+		if weapon_parts.has("Mag"): weapon_parts.Mag.position.y = -.123 * pow(maxf(0.,reload0),4)
 	for side in [1.0, -1.0]:
 		var sx = "R" if side > 0 else "L"
 		var sign_vec = Vector3(side, 1.0, 1.0)

@@ -45,6 +45,9 @@ var changed_time = 0.0
 var area_page = 0
 var arrival
 var face
+var exhibit
+var rotating = false
+const ROTATE_AREA = Rect2(950, 112, 860, 703)
 var ui_interactive = true
 
 func attach(owner_node, profile, prefs):
@@ -54,6 +57,11 @@ func attach(owner_node, profile, prefs):
 	cfg = prefs
 	arrival = tex("arrival.png")
 	face = tex("watchman.png")
+	if DisplayServer.get_name() != "headless" and cfg.data.effects > 0:
+		exhibit = preload("res://view/portrait.gd").new()
+		add_child(exhibit)
+		exhibit.setup(cfg.data)
+		face = exhibit.get_texture()
 	for a in JSON.parse_string(FileAccess.get_file_as_string("res://assets/terrain/district.json")).pads:
 		pads[a.id] = a
 	focused = p.tracked
@@ -62,6 +70,10 @@ func attach(owner_node, profile, prefs):
 func present(next, raid):
 	if page != next: previous = page
 	page = next
+	rotating = false
+	if page == "home" and exhibit:
+		exhibit.configure(cfg.data)
+		exhibit.refresh(p)
 	since = 0.0
 	r = raid
 	modal = ""
@@ -119,6 +131,7 @@ func tips():
 
 func animate(dt):
 	boot += dt
+	if page == "home" and exhibit: exhibit.advance(dt, rotating)
 	time += dt
 	since += dt
 	parallax = parallax.lerp((ptr - center) / 1920.0, 1.0 - exp(-5.0 * dt))

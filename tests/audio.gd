@@ -71,6 +71,6 @@ func run():
 	AudioServer.remove_bus_effect(0, AudioServer.get_bus_effect_count(0)-1)
 	d.ambience("")
 	d.queue_free()
-	await create_timer(.15).timeout
+	await create_timer(.5).timeout
 	print("Audio OK")
 	quit()

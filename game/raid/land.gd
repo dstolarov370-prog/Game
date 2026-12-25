@@ -18,6 +18,8 @@ var tiles: Array[MeshInstance3D] = []
 var pads = {}
 var ranges = [195.0, 280.0, 385.0, 560.0, 850.0]
 var water_surface: MeshInstance3D
+var rings = PackedVector4Array()
+var ring_index = 0
 
 func read():
 	var data = FileAccess.get_file_as_bytes(DIR + "elevation.binmap")
@@ -66,11 +68,15 @@ func create_materials():
 	ground.set_shader_parameter("flora", load(DIR + "flora.png"))
 	water.shader = load("res://shaders/lake.gdshader")
 	water.set_shader_parameter("wave", load(DIR + "ripples.png"))
+	var floor_map = Image.create_from_data(W, H, false, Image.FORMAT_RF, heights.to_byte_array())
+	water.set_shader_parameter("bathymetry", ImageTexture.create_from_image(floor_map))
+	rings.resize(8)
+	water.set_shader_parameter("rings", rings)
 	water_surface = MeshInstance3D.new()
 	var plane = PlaneMesh.new()
 	plane.size = Vector2(364.0, 276.0)
-	plane.subdivide_width = 146
-	plane.subdivide_depth = 120
+	plane.subdivide_width = 246
+	plane.subdivide_depth = 184
 	water_surface.mesh = plane
 	water_surface.material_override = water
 	water_surface.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
@@ -148,5 +154,29 @@ func create_tiles():
 func configure(settings: Dictionary):
 	for tile in tiles:
 		tile.visibility_range_end = ranges[int(settings.view)] + 53.0
-	water.set_shader_parameter("reflection", [0.15, 0.43, 0.74, 0.96, 1.0][int(settings.reflect)])
+	water.set_shader_parameter("reflection", [0.39, 0.65, 0.87, 0.96, 1.0][int(settings.reflect)])
+	water.set_shader_parameter("quality", int(settings.reflect))
 	ground.set_shader_parameter("mip_bias", [2.0, 1.35, 0.65, 0.0, -0.35][int(settings.texture)])
+
+func splash(pos: Vector3, strength: float):
+	if rings.is_empty(): return
+	rings[ring_index] = Vector4(pos.x, pos.z, 0, strength)
+	ring_index = (ring_index + 1) % rings.size()
+
+func tick_rings(dt: float):
+	var dirty = false
+	for i in rings.size():
+		var event = rings[i]
+		if event.w <= 0: continue
+		event.z += dt
+		if event.z > 2.35: event.w = 0.0
+		rings[i] = event
+		dirty = true
+	if dirty: water.set_shader_parameter("rings", rings)
+
+# Ignore the opaque lake bottom when a bullet has already struck water.
+func water_hit(a: Vector3, b: Vector3):
+	if a.y <= SEA or b.y > SEA: return null
+	var point0 = a.lerp(b, (a.y - SEA) / (a.y - b.y))
+	if height(point0.x, point0.z) >= SEA: return null
+	return point0

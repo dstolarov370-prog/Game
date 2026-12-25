@@ -61,6 +61,22 @@ func control(ev):
 			hovered = hit
 			htime = 0.0
 			if hit != "" and not held_mouse: tap("hover", 0.16)
+	if exhibit and page == "home" and modal == "":
+		if rotating and ev is InputEventMouseMotion:
+			exhibit.goal -= (ptr.x - old_ptr.x) * .008
+			return
+		if ev is InputEventMouseButton:
+			if ev.button_index == MOUSE_BUTTON_LEFT and not ev.pressed and rotating:
+				rotating = false
+				return
+			if ev.pressed and ROTATE_AREA.has_point(ptr):
+				if ev.button_index == MOUSE_BUTTON_LEFT: rotating = true
+				elif ev.button_index == MOUSE_BUTTON_RIGHT:
+					exhibit.goal = .53
+					exhibit.zoom = .0
+				elif ev.button_index == MOUSE_BUTTON_WHEEL_UP: exhibit.zoom = minf(1.,exhibit.zoom+.25)
+				elif ev.button_index == MOUSE_BUTTON_WHEEL_DOWN: exhibit.zoom = maxf(.0,exhibit.zoom-.25)
+				return
 	if ev is InputEventMouseMotion:
 		if held_mouse and panning: pan_chart()
 		if slider != "": slide()

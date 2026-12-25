@@ -28,15 +28,17 @@ void fragment(){
 	col=mix(col,vec3(.265,.024,.009),min(1.,hits*3.));
 	a+=hits;
 	if(plunge>0.){
-		col=mix(col,vec3(.06,.18,.19),plunge*.92);
-		a+=plunge*.48;
-	}else if(moisture>0.){
+		float splash=smoothstep(.31,.5,uv.y+sin(uv.x*15.+now*4.)*.018);
+		col=mix(col,vec3(.06,.18,.19),splash*.82);
+		a+=splash*.38;
+	}
+	if(moisture>0.){
 		vec2 water=vec2(uv.x,uv.y-now*.11)*21.;
 		float speck=rand(floor(water));
 		vec2 shift=fract(water)-vec2(.5);
-		float spot=smoothstep(.042,.0,length(shift*vec2(1.,.57)));
+		float spot=(1.-smoothstep(.0,.056,length(shift*vec2(1.,.57))));
 		col+=vec3(.26)*spot*step(.83,speck);
-		a+=spot*moisture*.33;
+		a+=spot*moisture*.26*step(.83,speck);
 	}
 	COLOR=vec4(col,min(a,.9));
 }
