@@ -1,0 +1,5 @@
+*.zip.* binary
+*.cmd -text
+*.png binary
+*.txt -text
+*.md text eol=lf
